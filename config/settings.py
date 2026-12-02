@@ -73,6 +73,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # La sesión en uso no vence, y un `fetch` sin sesión recibe 401 (apps.accounts.middleware).
+    "apps.accounts.middleware.keep_session_middleware",
     # Antes de las preferencias: en la vista de solo lectura mandan las del navegador de quien mira.
     "apps.accounts.readonly.ReadOnlyViewMiddleware",
     "apps.accounts.middleware.PreferencesMiddleware",

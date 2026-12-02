@@ -1,7 +1,9 @@
 import re
+import time
 from datetime import timedelta
 
 from allauth.account.models import EmailAddress
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -11,6 +13,7 @@ from django.utils import timezone
 
 from apps.courses.models import Course, Enrollment
 
+from .middleware import RENEW_EVERY, RENEWED_KEY
 from .models import ReadOnlyLink, TeacherInvitation, User
 from .readonly import SESSION_KEY
 
@@ -284,6 +287,57 @@ class CreateTeacherTests(TestCase):
         self.assertTrue(user.is_teacher)
         self.assertTrue(EmailAddress.objects.get(user=user).verified)
         self.assertTrue(self.client.login(username="profe", password=PASSWORD))
+
+
+
+class SessionKeepTests(TestCase):
+    """Una sesión en uso no vence a mitad de una clase: con la vida fija de Django, la iniciada en
+    clase vencía dos semanas después, en otra clase (Examen 01, 2026-12-01)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("ana", "ana@example.ec", PASSWORD)
+        self.client.force_login(self.user)
+
+    def stored(self):
+        return Session.objects.get(session_key=self.client.session.session_key)
+
+    def set_expiry(self, when):
+        Session.objects.filter(session_key=self.client.session.session_key).update(expire_date=when)
+
+    def test_la_sesion_a_punto_de_vencer_se_renueva_al_usarla(self):
+        self.set_expiry(timezone.now() + timedelta(minutes=1))
+        self.client.get(reverse("home"))
+        self.assertGreater(self.stored().expire_date, timezone.now() + timedelta(days=13))
+
+    def test_se_renueva_una_vez_al_dia_y_no_en_cada_peticion(self):
+        self.client.get(reverse("home"))
+        marker = timezone.now() + timedelta(days=3)
+        self.set_expiry(marker)
+        self.client.get(reverse("home"))
+        self.assertEqual(self.stored().expire_date, marker)          # no se volvió a guardar
+        session = self.client.session
+        session[RENEWED_KEY] = int(time.time()) - RENEW_EVERY - 5    # la última renovación, ayer
+        session.save()
+        self.set_expiry(marker)
+        self.client.get(reverse("home"))
+        self.assertGreater(self.stored().expire_date, timezone.now() + timedelta(days=13))
+
+    async def test_tambien_en_las_peticiones_asincronas(self):
+        await self.async_client.aforce_login(self.user)
+        key = (await self.async_client.asession()).session_key
+        await Session.objects.filter(session_key=key).aupdate(expire_date=timezone.now() + timedelta(minutes=1))
+        await self.async_client.get(reverse("home"))
+        stored = await Session.objects.aget(session_key=key)
+        self.assertGreater(stored.expire_date, timezone.now() + timedelta(days=13))
+
+    def test_fetch_sin_sesion_recibe_401_y_no_la_pagina_de_ingreso(self):
+        self.client.logout()
+        response = self.client.get(reverse("home"), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(response.json()["login"])
+        # Una navegación normal sigue yendo al ingreso.
+        response = self.client.get(reverse("home"))
+        self.assertRedirects(response, f"{reverse('account_login')}?next=/", fetch_redirect_response=False)
 
 
 class PreferencesTests(TestCase):

@@ -36,6 +36,7 @@
     </p>
 
     <form method="post" enctype="multipart/form-data" class="stack" id="attempt-form"
+          data-attempt="{{ attempt.pk }}" data-login-url="{% url 'account_login' %}"
           data-upload-url="{% url 'attempt_upload' course.pk activity.pk %}"
           {% if not activity.is_evaluation %}data-pointer-url="{% url 'attempt_pointer' course.pk activity.pk %}"{% endif %}
           {% if remaining_ms is not None %}data-remaining-ms="{{ remaining_ms }}"{% endif %} data-autosave>
@@ -61,6 +62,15 @@
         {% endif %}
       {% endfor %}
       <div class="row sticky-actions">
+        {% comment %} El aviso de que las respuestas no se están guardando (la sesión se cerró o no hay conexión) va en la
+           barra fija, a la vista desde cualquier parte de la página (activity.js). El ingreso se abre en otra pestaña
+           para no perder lo escrito en esta, y lleva a la página de la actividad, no a otra copia del intento. {% endcomment %}
+        {% url 'activity_student' course.pk activity.pk as activity_url %}
+        <div class="notice save-alert" data-save-alert role="alert" hidden>
+          <span data-save-alert-text></span>
+          <a class="btn small" data-save-alert-login target="_blank" rel="noopener" hidden
+             href="{% url 'account_login' %}?next={{ activity_url|urlencode }}">{% translate "Ingresar en otra pestaña" %}</a>
+        </div>
         <button type="button" class="secondary small side-toggle" data-side-open="side-outline" hidden>{% translate "Índice" %}</button>
         <button type="button" class="secondary small side-toggle" data-side-open="side-questions" hidden
                 title="{% translate 'Preguntas sin responder' %}">{% translate "Preguntas" %} <span class="chip" data-pending-count>{{ unanswered }}</span></button>

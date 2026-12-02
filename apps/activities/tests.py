@@ -172,6 +172,36 @@ class IsolationTests(ActivityBase):
         self.assertIn(response.status_code, (403, 404))
 
 
+
+class SessionClosedTests(ActivityBase):
+    """La sesión que se cierra a mitad de un intento: el autoguardado debe saberlo (Examen 01,
+    2026-12-01, un examen entero sin guardar con el aviso de «Sin conexión»)."""
+
+    def test_autoguardado_sin_sesion_recibe_401_y_nada_cambia(self):
+        attempt = engine.start(self.activity, self.ana)
+        url = reverse("attempt_form", args=[self.course.pk, self.activity.pk])
+        data = {"form": "attempt", "a-D1-a.q1": "1,4142", "telemetry": "{}"}
+        response = self.client.post(url, data, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(response.json()["login"])
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.answers.get("D1-a.q1", ""), "")
+        # «Enviar» sin JavaScript sigue llevando al ingreso, que vuelve al intento.
+        response = self.client.post(url, {**data, "action": "submit"})
+        self.assertRedirects(response, f"{reverse('account_login')}?next={url}", fetch_redirect_response=False)
+
+    def test_el_intento_trae_el_aviso_y_el_ingreso_en_otra_pestana(self):
+        attempt = engine.start(self.activity, self.ana)
+        self.client.force_login(self.ana)
+        page = self.client.get(reverse("attempt_form", args=[self.course.pk, self.activity.pk]))
+        self.assertContains(page, f'data-attempt="{attempt.pk}"')
+        self.assertContains(page, f'data-login-url="{reverse("account_login")}"')
+        self.assertContains(page, "data-save-alert")
+        # El ingreso lleva a la página de la actividad, no a otra copia del intento que se guarde sola.
+        activity_url = reverse("activity_student", args=[self.course.pk, self.activity.pk])
+        self.assertContains(page, f'href="{reverse("account_login")}?next={activity_url}"')
+
+
 class AttemptTests(ActivityBase):
     def test_flujo_completo_por_la_web(self):
         self.client.force_login(self.ana)

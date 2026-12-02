@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: policlase\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 16:00-0500\n"
+"POT-Creation-Date: 2026-12-01 22:32-0500\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -72,6 +72,10 @@ msgstr "Theme"
 #: apps/accounts/forms.py:77
 msgid "En el proyector se utiliza el tema claro, salvo que se elija el oscuro."
 msgstr "The projector uses the light theme unless the dark one is chosen."
+
+#: apps/accounts/middleware.py:54
+msgid "Su sesión se cerró. Ingrese de nuevo para continuar."
+msgstr "Your session has ended. Log in again to continue."
 
 #: apps/accounts/models.py:31 templates/activities/detail.html:56
 #: templates/activities/settings.html:77 templates/activities/stats.html:92
@@ -272,7 +276,8 @@ msgstr "The assessment closed on %(when)s."
 
 #: apps/activities/engine.py:268
 msgid "Su docente abrirá la evaluación para su grupo cuando le corresponda."
-msgstr "Your teacher will open the assessment for your group when it is its turn."
+msgstr ""
+"Your teacher will open the assessment for your group when it is its turn."
 
 #: apps/activities/engine.py:271
 msgid "La actividad todavía no está disponible."
@@ -308,7 +313,8 @@ msgstr "This assessment does not open by group; turn this on in its settings."
 
 #: apps/activities/engine.py:310
 msgid "La evaluación se puede abrir para un grupo solo durante su horario."
-msgstr "The assessment can be opened for a group only during its scheduled time."
+msgstr ""
+"The assessment can be opened for a group only during its scheduled time."
 
 #: apps/activities/engine.py:320
 #, python-format
@@ -318,8 +324,12 @@ msgid ""
 msgid_plural ""
 "Ya empezaron %(n)d integrantes de «%(name)s»: la evaluación sigue abierta "
 "para el grupo."
-msgstr[0] "%(n)d member of “%(name)s” has already started: the assessment stays open for the group."
-msgstr[1] "%(n)d members of “%(name)s” have already started: the assessment stays open for the group."
+msgstr[0] ""
+"%(n)d member of “%(name)s” has already started: the assessment stays open "
+"for the group."
+msgstr[1] ""
+"%(n)d members of “%(name)s” have already started: the assessment stays open "
+"for the group."
 
 #: apps/activities/engine.py:331
 msgid ""
@@ -1223,7 +1233,8 @@ msgstr "The assessment was closed for “%(name)s”."
 #, python-format
 msgid ""
 "Se abrió la evaluación para «%(name)s»: sus integrantes ya pueden empezarla."
-msgstr "The assessment was opened for “%(name)s”: its members can now start it."
+msgstr ""
+"The assessment was opened for “%(name)s”: its members can now start it."
 
 #: apps/activities/views.py:436
 msgid ""
@@ -3406,9 +3417,12 @@ msgid ""
 "Abra la evaluación para cada grupo cuando le corresponda, por ejemplo al "
 "terminar su presentación. Sus integrantes la ven abrirse en su página y la "
 "empiezan; la duración corre desde que cada uno empieza."
-msgstr "Open the assessment for each group when it is its turn, for example when it finishes its presentation. Its members see it open on their page and start it; the time limit runs from when each one starts."
+msgstr ""
+"Open the assessment for each group when it is its turn, for example when it "
+"finishes its presentation. Its members see it open on their page and start "
+"it; the time limit runs from when each one starts."
 
-#: templates/activities/_evaluation_apply.html:43
+#: templates/activities/_evaluation_apply.html:41
 #: templates/courses/groups.html:20
 #, python-format
 msgid "%(n)s integrante"
@@ -3416,42 +3430,44 @@ msgid_plural "%(n)s integrantes"
 msgstr[0] "%(n)s member"
 msgstr[1] "%(n)s members"
 
-#: templates/activities/_evaluation_apply.html:44
+#: templates/activities/_evaluation_apply.html:41
+#, python-format
+msgid "%(n)s de %(total)s empezaron"
+msgstr "%(n)s of %(total)s started"
+
+#: templates/activities/_evaluation_apply.html:42
 #, python-format
 msgid "abierta a las %(when)s"
 msgstr "opened at %(when)s"
 
 #: templates/activities/_evaluation_apply.html:45
-#, python-format
-msgid "%(n)s de %(total)s empezaron"
-msgstr "%(n)s of %(total)s started"
-
-#: templates/activities/_evaluation_apply.html:46
-msgid "sin abrir"
-msgstr "not opened"
-
-#: templates/activities/_evaluation_apply.html:50
 #: templates/activities/_side_outline.html:10
 #: templates/activities/_side_questions.html:11 templates/live/review.html:15
 msgid "Cerrar"
 msgstr "Close"
 
-#: templates/activities/_evaluation_apply.html:51
+#: templates/activities/_evaluation_apply.html:46
 msgid "Abrir para este grupo"
 msgstr "Open for this group"
 
-#: templates/activities/_evaluation_apply.html:59
+#: templates/activities/_evaluation_apply.html:47
+msgid "sin abrir"
+msgstr "not opened"
+
+#: templates/activities/_evaluation_apply.html:52
 msgid "Los botones para abrirla aparecen durante el horario de la evaluación."
 msgstr "The buttons to open it appear during the assessment's scheduled time."
 
-#: templates/activities/_evaluation_apply.html:62
+#: templates/activities/_evaluation_apply.html:55
 #, python-format
 msgid ""
 "El curso todavía no tiene grupos. <a href=\"%(groups_url)s\">Arme los "
 "grupos</a> para abrir la evaluación grupo por grupo."
-msgstr "The course has no groups yet. <a href=\"%(groups_url)s\">Set up the groups</a> to open the assessment group by group."
+msgstr ""
+"The course has no groups yet. <a href=\"%(groups_url)s\">Set up the groups</"
+"a> to open the assessment group by group."
 
-#: templates/activities/_evaluation_apply.html:70
+#: templates/activities/_evaluation_apply.html:63
 msgid ""
 "Los estudiantes dejarán de ver sus notas de esta evaluación hasta que las "
 "publique de nuevo. ¿Retirar la publicación?"
@@ -3459,11 +3475,11 @@ msgstr ""
 "Students will no longer see their grades for this assessment until you "
 "publish them again. Withdraw the publication?"
 
-#: templates/activities/_evaluation_apply.html:70
+#: templates/activities/_evaluation_apply.html:63
 msgid "Retirar la publicación"
 msgstr "Withdraw the publication"
 
-#: templates/activities/_evaluation_apply.html:73
+#: templates/activities/_evaluation_apply.html:66
 msgid ""
 "Cada estudiante verá su nota y, durante la revisión, su corrección. "
 "¿Publicar las notas?"
@@ -3471,11 +3487,11 @@ msgstr ""
 "Each student will see their grade and, during the review, their correction. "
 "Publish the grades?"
 
-#: templates/activities/_evaluation_apply.html:73
+#: templates/activities/_evaluation_apply.html:66
 msgid "Publicar las notas"
 msgstr "Publish the grades"
 
-#: templates/activities/_evaluation_apply.html:74
+#: templates/activities/_evaluation_apply.html:67
 msgid "Hay respuestas por revisar"
 msgstr "There are answers to review"
 
@@ -3534,7 +3550,12 @@ msgid ""
 "desde la pestaña Entregas, por ejemplo al terminar su presentación. No hay "
 "horas por grupo, así que el orden y las demoras no importan. Con esta "
 "opción, el código de acceso deja de ser necesario."
-msgstr "For a project defense: during the scheduled time, the members of a group can start only when you open the assessment for their group, from the Submissions tab, for example when it finishes its presentation. There are no times per group, so the order and any delays do not matter. With this option, the access code is no longer needed."
+msgstr ""
+"For a project defense: during the scheduled time, the members of a group can "
+"start only when you open the assessment for their group, from the "
+"Submissions tab, for example when it finishes its presentation. There are no "
+"times per group, so the order and any delays do not matter. With this "
+"option, the access code is no longer needed."
 
 #: templates/activities/_evaluation_settings.html:43
 msgid ""
@@ -3890,7 +3911,7 @@ msgid "Mostrar el índice"
 msgstr "Show the outline"
 
 #: templates/activities/_side_outline.html:8
-#: templates/activities/attempt.html:66
+#: templates/activities/attempt.html:77
 #: templates/activities/attempt_review.html:53
 #: templates/activities/present.html:15 templates/activities/present.html:33
 #: templates/live/review.html:13 templates/live/review.html:45
@@ -3910,7 +3931,7 @@ msgid "Mostrar las preguntas"
 msgstr "Show the questions"
 
 #: templates/activities/_side_questions.html:9
-#: templates/activities/attempt.html:68
+#: templates/activities/attempt.html:79
 #: templates/activities/attempt_review.html:54
 #: templates/activities/stats.html:115
 msgid "Preguntas"
@@ -4133,67 +4154,71 @@ msgstr ""
 "If you do not submit the attempt before the due date, it will be submitted "
 "automatically with whatever you have saved at that moment."
 
-#: templates/activities/attempt.html:47 templates/activities/attempt.html:69
+#: templates/activities/attempt.html:48 templates/activities/attempt.html:80
 msgid "Guardar borrador"
 msgstr "Save draft"
 
-#: templates/activities/attempt.html:68
+#: templates/activities/attempt.html:75
+msgid "Ingresar en otra pestaña"
+msgstr "Log in in another tab"
+
+#: templates/activities/attempt.html:79
 msgid "Preguntas sin responder"
 msgstr "Unanswered questions"
 
-#: templates/activities/attempt.html:73
+#: templates/activities/attempt.html:84
 msgid ""
 "Las preguntas que no comprobó se corrigen al terminar. ¿Terminar el repaso?"
 msgstr ""
 "The questions you did not check are corrected when you finish. Finish the "
 "practice?"
 
-#: templates/activities/attempt.html:73
+#: templates/activities/attempt.html:84
 msgid "Terminar el repaso"
 msgstr "Finish the practice"
 
-#: templates/activities/attempt.html:76
+#: templates/activities/attempt.html:87
 msgid "Después de enviar no podrá cambiar este intento. ¿Enviar?"
 msgstr "After submitting you cannot change this attempt. Submit?"
 
-#: templates/activities/attempt.html:76
+#: templates/activities/attempt.html:87
 msgid "Enviar"
 msgstr "Submit"
 
-#: templates/activities/attempt.html:82
+#: templates/activities/attempt.html:93
 msgid "Ver tiempo restante"
 msgstr "Show remaining time"
 
-#: templates/activities/attempt.html:82
+#: templates/activities/attempt.html:93
 msgid "Ocultar el tiempo"
 msgstr "Hide the time"
 
-#: templates/activities/attempt.html:84
+#: templates/activities/attempt.html:95
 msgid "Tiempo restante de la evaluación"
 msgstr "Remaining time for the assessment"
 
-#: templates/activities/attempt.html:84
+#: templates/activities/attempt.html:95
 msgid "Tiempo restante"
 msgstr "Time left"
 
-#: templates/activities/attempt.html:86
+#: templates/activities/attempt.html:97
 #, python-format
 msgid "Guardado a las %(t)s"
 msgstr "Saved at %(t)s"
 
-#: templates/activities/attempt.html:99
+#: templates/activities/attempt.html:110
 msgid "Su docente está presentando:"
 msgstr "Your teacher is presenting:"
 
-#: templates/activities/attempt.html:101
+#: templates/activities/attempt.html:112
 msgid "Ir a la diapositiva"
 msgstr "Go to the slide"
 
-#: templates/activities/attempt.html:102
+#: templates/activities/attempt.html:113
 msgid "Volver a donde estaba"
 msgstr "Return to where I was"
 
-#: templates/activities/attempt.html:103
+#: templates/activities/attempt.html:114
 msgid "Seguir al docente"
 msgstr "Follow the teacher"
 
@@ -5390,7 +5415,9 @@ msgstr "The assessment opens when your group presents."
 msgid ""
 "Su docente la abrirá para su grupo. Mantenga esta página abierta: se "
 "actualiza sola y, cuando se abra, aparecerá el botón para comenzar."
-msgstr "Your teacher will open it for your group. Keep this page open: it updates by itself and, when it opens, the button to start will appear."
+msgstr ""
+"Your teacher will open it for your group. Keep this page open: it updates by "
+"itself and, when it opens, the button to start will appear."
 
 #: templates/activities/student.html:77
 msgid "Su último repaso"

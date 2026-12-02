@@ -420,6 +420,15 @@ cada pregunta tras «Ver la respuesta». Es material de estudio y no una activid
   táctiles, tenue). El autoguardado es la única forma de guardar (con JavaScript, «Guardar borrador»
   se oculta; Ctrl+S guarda al instante). Enviar con preguntas en blanco es posible y la confirmación
   dice cuántas son.
+- **Lo escrito no se pierde aunque se cierre la sesión** (0.29.1, tras un Examen 01 entero sin
+  guardar). La sesión en uso se renueva una vez al día (`accounts.middleware.renew`), así que solo
+  vence tras dos semanas sin usarla. Si aun así se cierra, el autoguardado recibe 401 y la barra fija
+  muestra un aviso con «Ingresar en otra pestaña»; «Enviar» no sale de la página, y el guardado sigue
+  reintentando hasta que el estudiante vuelve a ingresar (el token CSRF se toma de la cookie, que
+  cambia al ingresar). Sin conexión por más de un minuto, el mismo aviso lo dice. Mientras haya
+  cambios sin confirmar, una copia queda en `localStorage` con la base que el servidor confirmó por
+  última vez; al abrir el intento, se restaura solo si el servidor trae exactamente esa base, para no
+  pisar lo respondido desde otro dispositivo. Confirmado todo, la copia se borra.
   Las preguntas con tiempo explican su regla una vez, al comienzo del segmento; en cada una, solo el
   botón y un tooltip. Ningún índice ni panel muestra el enunciado de una pregunta con tiempo.
 
@@ -458,7 +467,9 @@ cada pregunta tras «Ver la respuesta». Es material de estudio y no una activid
   `data-kinds="deck"` o `"activity"`. Las posiciones del panel son las del archivo (`at`), con los
   segmentos contados. Guardar es la única acción que confirma en GitHub, y su botón lo dice.
 - Mejora progresiva: sin JavaScript, los formularios siguen funcionando (`<details>`, formularios
-  normales); `fetch` con `X-CSRFToken`.
+  normales); `fetch` con `X-CSRFToken` y `X-Requested-With: fetch`. Sin sesión, una petición con ese
+  encabezado recibe **401** con `{"error", "login": true}` en vez de la redirección al ingreso, que
+  `fetch` seguiría y entregaría como una página correcta (`accounts.middleware.login_needed`).
 - Monaco se carga **después** de KaTeX (su cargador AMD haría que KaTeX no se registre).
 
 ### Pruebas

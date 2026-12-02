@@ -10,12 +10,109 @@
   var telemetryField = form.querySelector("input[name=telemetry]");
   var delta = { pastes: 0, pasted_chars: 0, blurs: 0, blocked_pastes: 0, away_s: 0, away_max_s: 0, q_s: {} };
   var timer = null, dirty = false, saving = false, away = false, awaySince = 0, failures = 0;
+  var failingSince = null, sessionClosed = false;
   // No `form.action`: los botones se llaman «action», y el navegador devuelve esos botones en vez de
   // la dirección del formulario (el autoguardado iba a «…/intento/[object RadioNodeList]»).
   var saveUrl = form.getAttribute("action") || location.pathname;
+  var loginUrl = form.dataset.loginUrl || "";
 
-  function csrf() { return form.querySelector("input[name=csrfmiddlewaretoken]").value; }
+  // El token sale de la cookie cuando la hay: si el estudiante vuelve a ingresar en otra pestaña,
+  // Django cambia el token y el que trae esta página deja de servir. Se copia también a los campos
+  // del formulario, porque el envío normal y FormData lo llevan ahí (y Django mira primero el campo).
+  function csrf() {
+    var fields = form.querySelectorAll("input[name=csrfmiddlewaretoken]");
+    var cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    if (cookie) fields.forEach(function (f) { f.value = decodeURIComponent(cookie[1]); });
+    return fields[0].value;
+  }
   function say(text) { if (status) status.textContent = text; }
+
+  // El aviso de la barra fija, para lo que el estudiante no puede pasar por alto: la sesión se cerró
+  // o hace rato que nada se guarda. El texto de estado, pequeño, no basta (así pasó inadvertido que
+  // un examen entero no se guardaba).
+  var alertBox = form.querySelector("[data-save-alert]");
+  function showAlert(text, login) {
+    if (!alertBox) return;
+    alertBox.querySelector("[data-save-alert-text]").textContent = text;
+    alertBox.querySelector("[data-save-alert-login]").hidden = !login;
+    alertBox.hidden = false;
+  }
+  function hideAlert() { if (alertBox) alertBox.hidden = true; }
+
+  // La sesión se cerró: lo escrito sigue en esta página y en la copia de este navegador, y se sigue
+  // reintentando. El guardado vuelve a funcionar en cuanto el estudiante ingresa en otra pestaña.
+  function sessionLost() {
+    sessionClosed = true;
+    say(gettext("La sesión se cerró y las respuestas no se están guardando."));
+    showAlert(gettext("Su sesión se cerró y sus respuestas no se están guardando en el servidor. Ingrese de nuevo en otra pestaña sin cerrar esta página; al volver a ella, las respuestas se guardarán automáticamente."), true);
+  }
+
+  // ------------------------------------------------------------------ copia en este navegador
+  // Mientras haya cambios que el servidor no confirmó, una copia queda en este navegador
+  // (localStorage), por si la página se recarga o se cierra sin que el servidor los reciba: sesión
+  // cerrada, sin conexión, o «Enviar» redirigido al ingreso. Con la copia va `base`, lo último que el
+  // servidor confirmó. Al abrir el intento, si el servidor trae exactamente esa base, la copia es
+  // posterior y se restaura; si trae otra cosa (se respondió en otro dispositivo), se descarta. Con
+  // todo confirmado no queda copia: en una computadora compartida no quedan respuestas guardadas.
+  var COPY_PREFIX = "policlase.intento.";
+  var storeKey = COPY_PREFIX + (form.dataset.attempt || location.pathname);
+  var SKIP = { csrfmiddlewaretoken: 1, telemetry: 1, action: 1, form: 1 };
+
+  function snapshot() {
+    var pairs = [];
+    new FormData(form).forEach(function (value, name) {
+      if (typeof value === "string" && !SKIP[name] && name.indexOf("f-") !== 0) pairs.push([name, value]);
+    });
+    return JSON.stringify(pairs);
+  }
+  var base = snapshot();             // lo que tiene el servidor: la página recién abierta
+
+  function keepCopy() {
+    var values = snapshot();
+    try {
+      if (values === base) localStorage.removeItem(storeKey);
+      else localStorage.setItem(storeKey, JSON.stringify({ base: base, values: values, t: Date.now() }));
+    } catch (e) { /* sin localStorage (navegación privada estricta): solo queda la página */ }
+  }
+  function synced(values) { base = values; keepCopy(); }
+
+  // Restaura la copia si es posterior a lo que trae el servidor; devuelve si cambió algo.
+  function restoreCopy() {
+    var stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(storeKey) || "null");
+      // Las copias de intentos viejos (enviados desde otra página, por ejemplo) no se acumulan.
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var key = localStorage.key(i);
+        if (key && key.indexOf(COPY_PREFIX) === 0 && key !== storeKey) {
+          var other = JSON.parse(localStorage.getItem(key) || "null");
+          if (!other || Date.now() - (other.t || 0) > 7 * 24 * 3600 * 1000) localStorage.removeItem(key);
+        }
+      }
+    } catch (e) { stored = null; }
+    if (!stored || stored.base !== base || stored.values === base) { keepCopy(); return false; }
+    var wanted = {}, seen = {}, changed = [];
+    JSON.parse(stored.values).forEach(function (p) { (wanted[p[0]] = wanted[p[0]] || []).push(p[1]); });
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name || el.disabled || SKIP[el.name] || ["file", "submit", "button"].indexOf(el.type) !== -1) return;
+      var values = wanted[el.name] || [];
+      if (el.type === "checkbox" || el.type === "radio") {
+        var on = values.indexOf(el.value) !== -1;
+        if (el.checked !== on) { el.checked = on; changed.push(el); }
+      } else if (el.tagName === "SELECT" && el.multiple) {
+        var before = Array.prototype.map.call(el.selectedOptions, function (o) { return o.value; }).join("\n");
+        Array.prototype.forEach.call(el.options, function (o) { o.selected = values.indexOf(o.value) !== -1; });
+        if (Array.prototype.map.call(el.selectedOptions, function (o) { return o.value; }).join("\n") !== before) changed.push(el);
+      } else {
+        var n = seen[el.name] || 0;    // varios campos con el mismo nombre: en orden
+        seen[el.name] = n + 1;
+        if (n < values.length && el.value !== values[n]) { el.value = values[n]; changed.push(el); }
+      }
+    });
+    // Como si el estudiante lo hubiera escrito: se actualizan los paneles y se guarda.
+    changed.forEach(function (el) { el.dispatchEvent(new Event("input", { bubbles: true })); });
+    return changed.length > 0;
+  }
 
   // ------------------------------------------------------------------ señales
 
@@ -40,6 +137,8 @@
     var seconds = Math.round((Date.now() - awaySince) / 1000);
     delta.away_s += seconds;
     delta.away_max_s = Math.max(delta.away_max_s, seconds);
+    // Al volver (por ejemplo, de ingresar en otra pestaña), se reintenta enseguida lo que falló.
+    if (failures && dirty && !saving) flush(false);
   }
   document.addEventListener("visibilitychange", function () { if (document.hidden) leave(); else back(); });
   window.addEventListener("blur", leave);
@@ -73,6 +172,7 @@
   // ------------------------------------------------------------------ autoguardado
 
   function payload() {
+    csrf();                                // el token vigente, antes de armar el FormData
     telemetryField.value = JSON.stringify(delta);
     var data = new FormData(form);
     Array.from(data.keys()).forEach(function (k) { if (k.indexOf("f-") === 0) data.delete(k); });
@@ -93,28 +193,33 @@
     });
   }
 
-  // Qué decirle al estudiante cuando un guardado falla: sin conexión no es lo mismo que una sesión
-  // cerrada o un borrador que ya no existe, y en esos casos reintentar no sirve.
+  // Qué decirle al estudiante cuando un guardado falla: sin conexión no es lo mismo que un borrador
+  // que ya no existe, y en ese caso reintentar no sirve. La sesión cerrada la atiende `sessionLost`.
   function failure(code, message) {
     if (message) return message;
-    if (code === 403) return gettext("Su sesión se cerró y los últimos cambios no se guardaron. Copie sus respuestas recientes, recargue la página e ingrese de nuevo.");
     if (code === 404) return gettext("Este borrador ya no está abierto; es posible que se haya enviado desde otra pestaña. Recargue la página.");
     if (code) return gettext("El servidor no pudo guardar los cambios. Puede seguir escribiendo; se volverá a intentar automáticamente.");
     return gettext("Sin conexión: no se guardó. Puede seguir escribiendo; se volverá a intentar automáticamente.");
   }
+
+  function hhmm(date) { return String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0"); }
 
   function save(keepalive) {
     if (saving) { dirty = true; return; }
     saving = true;
     dirty = false;
     var sent = JSON.parse(JSON.stringify(delta)), code = 0, message = "";
+    var body = payload(), values = snapshot();
     say(gettext("Guardando…"));
     return fetch(saveUrl, {
-      method: "POST", credentials: "same-origin", body: payload(), keepalive: !!keepalive,
+      method: "POST", credentials: "same-origin", body: body, keepalive: !!keepalive,
       headers: { "X-CSRFToken": csrf(), "X-Requested-With": "fetch" },
     }).then(function (r) {
-      if (r.ok) return r.json();
-      code = r.status;
+      // Sin sesión, el servidor responde 401; si alguna vez llegara la redirección al ingreso, que
+      // `fetch` sigue y devuelve como una página correcta, significa lo mismo.
+      if (r.redirected && loginUrl && r.url.indexOf(loginUrl) !== -1) code = 401;
+      else if (r.ok) return r.json();
+      else code = r.status;
       // 409: el intento ya no está abierto (se envió, también automáticamente al vencer).
       return r.json().catch(function () { return {}; }).then(function (res) {
         message = res.error || "";
@@ -122,12 +227,23 @@
       });
     }).then(function (data) {
       failures = 0;
+      failingSince = null;
+      sessionClosed = false;
+      hideAlert();
       resetDelta(sent);
+      synced(values);
       say(interpolate(gettext("Guardado automáticamente a las %s"), [data.saved_at]));
     }).catch(function () {
       failures += 1;
-      if (code !== 403 && code !== 404 && code !== 409) dirty = true;
+      failingSince = failingSince || new Date();
+      // 403: el token de la página ya no vale; con la sesión nueva de otra pestaña, `csrf` toma el
+      // vigente y el reintento pasa.
+      if (code === 401 || code === 403) { dirty = true; sessionLost(); return; }
+      if (code !== 404 && code !== 409) dirty = true;
       say(failure(code, message));
+      if (code !== 404 && code !== 409 && Date.now() - failingSince.getTime() >= 60000) {
+        showAlert(interpolate(gettext("Desde las %s no se han podido guardar sus respuestas en el servidor. Revise su conexión a internet y no cierre esta página; las respuestas se guardarán automáticamente cuando se restablezca la conexión."), [hhmm(failingSince)]), false);
+      }
     }).then(function () {
       saving = false;
       if (dirty) schedule();
@@ -167,11 +283,17 @@
     window.addEventListener("load", function () { mathPreview(area); });
   });
 
-  form.addEventListener("input", function (e) { if (!e.target.matches("[data-upload]")) { dirty = true; schedule(); } });
-  form.addEventListener("change", function (e) { if (!e.target.matches("[data-upload]")) { dirty = true; schedule(); } });
+  form.addEventListener("input", function (e) { if (!e.target.matches("[data-upload]")) { dirty = true; keepCopy(); schedule(); } });
+  form.addEventListener("change", function (e) { if (!e.target.matches("[data-upload]")) { dirty = true; keepCopy(); schedule(); } });
   setInterval(function () {
     if (delta.pastes || delta.blurs || delta.blocked_pastes || delta.away_s || Object.keys(delta.q_s).length) save();
   }, 60000);
+
+  // Lo que el servidor no recibió la última vez (la sesión se había cerrado, por ejemplo) vuelve a la
+  // página y se guarda. Después de los escuchadores de arriba, para que el guardado se programe.
+  if (restoreCopy()) {
+    say(gettext("Se recuperaron de este navegador respuestas que no se habían guardado en el servidor. Se guardarán automáticamente."));
+  }
 
   // ------------------------------------------------------------------ imágenes
 
@@ -202,6 +324,7 @@
           method: "POST", credentials: "same-origin", body: data,
           headers: { "X-CSRFToken": csrf(), "X-Requested-With": "fetch" },
         }).then(function (r) { return r.json(); }).then(function (res) {
+          if (res.login) sessionLost();
           if (res.html) container.innerHTML = res.html;
           if (res.error) error = res.error;
         });
@@ -230,12 +353,20 @@
         method: "POST", credentials: "same-origin", body: data,
         headers: { "X-CSRFToken": csrf(), "X-Requested-With": "fetch" },
       }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res.login) sessionLost();
         if (container && res.html !== undefined) container.innerHTML = res.html;
         if (window.policlaseAttemptRefresh) window.policlaseAttemptRefresh();
       });
       return;
     }
     var confirmButton = e.target.closest("button[data-confirm]");
+    // Con la sesión cerrada, «Enviar» llevaría a la página de ingreso y esta página se perdería:
+    // primero hay que volver a ingresar (en otra pestaña).
+    if (confirmButton && sessionClosed && confirmButton.matches("[data-submit]")) {
+      e.preventDefault();
+      sessionLost();
+      return;
+    }
     if (confirmButton && !window.confirm(confirmButton.dataset.confirm)) e.preventDefault();
   });
 
@@ -265,7 +396,10 @@
     }).then(function (r) { return r.json(); }).then(function (res) {
       // El servidor ya sumó estas señales: no se vuelven a enviar en el próximo guardado.
       if (res.html) { resetDelta(sent); replaceTimed(block, res.html); }
-      else { delete block.dataset.busy; if (res.error) say(res.error); }
+      else {
+        delete block.dataset.busy;
+        if (res.login) sessionLost(); else if (res.error) say(res.error);
+      }
     }).catch(function () {
       delete block.dataset.busy;
       say(gettext("Sin conexión: no se pudo enviar. Se volverá a intentar automáticamente."));
@@ -338,7 +472,11 @@
       method: "POST", credentials: "same-origin", body: payload(),
       headers: { "X-CSRFToken": csrf(), "X-Requested-With": "fetch" },
     }).then(function (r) { return r.json(); }).then(function (res) {
-      if (!res.html) { delete block.dataset.busy; if (res.error) say(res.error); return; }
+      if (!res.html) {
+        delete block.dataset.busy;
+        if (res.login) sessionLost(); else if (res.error) say(res.error);
+        return;
+      }
       resetDelta(sent);
       var holder = document.createElement("div");
       holder.innerHTML = res.html;
@@ -375,6 +513,7 @@
   // Enviar o guardar con el botón: viajan también las señales pendientes.
   form.addEventListener("submit", function () {
     clearTimeout(timer);
+    csrf();                                // el token vigente también en el envío normal
     telemetryField.value = JSON.stringify(delta);
   });
 
@@ -500,6 +639,7 @@
         var action = document.createElement("input");
         action.type = "hidden"; action.name = "action"; action.value = "timeout";
         form.appendChild(action);
+        csrf();
         HTMLFormElement.prototype.submit.call(form);     // sin pasar por la confirmación de «Enviar»
         return;
       }

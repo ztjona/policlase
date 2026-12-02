@@ -726,6 +726,7 @@ table.rubric td { padding: 3px 12px 3px 0; color: var(--ink-soft); }
   padding: 40px 0; opacity: .035; color: var(--ink); font-weight: 700; font-size: 1rem; white-space: nowrap; }
 .watermark span { transform: rotate(-18deg); }
 .sticky-actions { position: sticky; bottom: 0; background: var(--ground); padding: 10px 0; border-top: 1px solid var(--rule); z-index: 2; }
+.sticky-actions .save-alert { flex-basis: 100%; margin-bottom: 0; }
 
 /* Intento: índice | preguntas | estado de cada pregunta. Los paneles van en los bordes de la pantalla, a
    la vista al desplazarse, y se pueden plegar; en pantallas angostas se abren sobre la página con los

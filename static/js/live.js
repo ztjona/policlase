@@ -117,6 +117,8 @@
       fetch(opts.fragment, { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
         .then(function (r) {
           if (r.status === 404 || r.status === 403) throw new Error(gettext("Sin acceso a esta clase."));
+          // Sin sesión, el servidor responde 401 (apps.accounts.middleware) en vez de la página de ingreso.
+          if (r.status === 401) throw new Error(gettext("La sesión se cerró. Recargue la página e ingrese de nuevo."));
           return r.text();
         })
         .then(function (html) { swap(html); })
