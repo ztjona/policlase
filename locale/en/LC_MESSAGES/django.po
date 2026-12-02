@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: policlase\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:32-0500\n"
+"POT-Creation-Date: 2026-12-02 15:33-0500\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1899,20 +1899,24 @@ msgstr "Extracurricular activities"
 msgid "Parcial %(n)d"
 msgstr "Term %(n)d"
 
-#: apps/grades/gradebook.py:346 templates/live/results.html:19
+#: apps/grades/gradebook.py:347 templates/live/results.html:19
 msgid "ausente"
 msgstr "absent"
 
-#: apps/grades/gradebook.py:361 templates/activities/_answer.html:13
+#: apps/grades/gradebook.py:363 templates/activities/_answer.html:13
 #: templates/activities/_grade_form.html:13
 msgid "por revisar"
 msgstr "to review"
 
 #: apps/grades/gradebook.py:365
+msgid "por revisar; las imágenes pendientes aún no cuentan"
+msgstr "to review; images awaiting review do not count yet"
+
+#: apps/grades/gradebook.py:372
 msgid "sin entrega"
 msgstr "not submitted"
 
-#: apps/grades/gradebook.py:371
+#: apps/grades/gradebook.py:378
 msgid "sin nota registrada"
 msgstr "no recorded grade"
 

@@ -955,6 +955,32 @@ def set_grade(answer: Answer, points: float | None, by, comment: str | None = No
 # ------------------------------------------------------------------------ resultados
 
 
+def images_waiting(attempts, activities) -> dict[int, float]:
+    """Intento → puntos de sus imágenes que todavía esperan la nota del docente.
+
+    La nota del parcial (`grades.gradebook`) no las cuenta mientras tanto, ni en lo obtenido ni en el
+    máximo: calificar fotos lleva tiempo, y la nota no debe bajar por algo que nadie ha revisado. Las
+    preguntas abiertas por revisar sí cuentan, con cero, para que no se pierdan de vista."""
+    by_pk = {a.pk: a for a in attempts if a.pending}
+    if not by_pk:
+        return {}
+    disabled = {a.pk: a.disabled for a in activities}
+    records: dict[int, dict] = {}
+    out: dict[int, float] = {}
+    for attempt_id, key, item_id in (Answer.objects.filter(attempt_id__in=by_pk, needs_review=True)
+                                     .values_list("attempt_id", "key", "item_id")):
+        attempt = by_pk[attempt_id]
+        if item_id in disabled.get(attempt.activity_id, ()):
+            continue                                   # ya está fuera del máximo
+        if attempt_id not in records:
+            records[attempt_id] = _records(attempt.content)
+        question = records[attempt_id].get(key, ({}, {}, {}))[1]
+        points = float(question.get("points") or 0)
+        if question.get("type") == "image" and points > 0:
+            out[attempt_id] = out.get(attempt_id, 0.0) + points
+    return out
+
+
 def counted_attempts(activity: Activity) -> dict[int, Attempt]:
     """Estudiante → el intento que cuenta (el último enviado)."""
     out: dict[int, Attempt] = {}

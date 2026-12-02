@@ -298,6 +298,7 @@ def course_grades(course, students, now=None, published_only=False) -> list[Stud
     for a in (Attempt.objects.filter(activity__in=activities, student_id__in=student_ids,
                                      submitted_at__isnull=False).order_by("number")):
         last[(a.activity_id, a.student_id)] = a
+    waiting = engine.images_waiting(last.values(), activities)     # imágenes por revisar: aún no cuentan
     by_category: dict[int, list] = {}
     for activity in activities:
         by_category.setdefault(activity.category_id, []).append(activity)
@@ -355,10 +356,16 @@ def course_grades(course, students, now=None, published_only=False) -> list[Stud
                         if attempt is None and reach[activity.pk] is not None and student.pk not in reach[activity.pk]:
                             continue                     # no es para su grupo: ni la ve ni recibe un cero
                         if attempt is not None:
-                            values.append(attempt.fraction or 0.0)
+                            got = attempt.points or 0.0
+                            top = attempt.max_points - waiting.get(attempt.pk, 0.0)
+                            if top > 0:              # solo imágenes por revisar: se muestra, pero aún no cuenta
+                                values.append(got / top)
+                            note = _("por revisar") if attempt.pending else ""
+                            if attempt.pk in waiting:
+                                note = _("por revisar; las imágenes pendientes aún no cuentan")
                             cell.pending += 1 if attempt.pending else 0
-                            cell.items.append(Item("activity", activity.title, day, attempt.points or 0.0,
-                                                   attempt.max_points, _("por revisar") if attempt.pending else ""))
+                            cell.items.append(Item("activity", activity.title, day, got,
+                                                   top if top > 0 else attempt.max_points, note))
                         elif engine.past_due(activity, student.pk, now):      # con su prórroga, si la tiene
                             values.append(0.0)
                             cell.items.append(Item("activity", activity.title, day, 0.0, activity.points,

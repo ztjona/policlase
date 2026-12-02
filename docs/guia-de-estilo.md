@@ -264,6 +264,11 @@ cada pregunta tras «Ver la respuesta». Es material de estudio y no una activid
   casilla de la plataforma bloqueaba también las preguntas que piden pegar código; se eliminó en 0.15.1.
 - Cada intento copia la actividad compilada (`Attempt.content`): editarla después no cambia lo que
   ya se respondió. La nota del docente no borra la automática (`auto_points`).
+- **Imágenes por revisar** (desde 0.29.2): en la nota del parcial (`gradebook.course_grades`) no
+  cuentan, ni en lo obtenido ni en el máximo, hasta que el docente las califica
+  (`engine.images_waiting`); calificar fotos lleva tiempo y la nota no debe bajar por algo que nadie
+  revisó. Las preguntas abiertas por revisar sí cuentan, con cero, para que no se pierdan de vista. La
+  página de la actividad y `Attempt.points`/`max_points` no cambian.
 - Las fechas y la ponderación viven en la plataforma, nunca en el YAML. Un vencimiento relativo a
   una fecha clave se recalcula al moverla (`gradebook.recompute_due_dates`).
 - **Pestañas del curso:** Clases | Evaluaciones | Actividades | Calificaciones

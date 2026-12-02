@@ -9,7 +9,7 @@ from policlase_gen import deck as deckfmt
 
 from apps.accounts.models import User
 from apps.activities import engine
-from apps.activities.models import Activity
+from apps.activities.models import Activity, Answer
 from apps.courses.models import Course, Enrollment
 from apps.live.models import LiveSession, Participant, Response
 
@@ -22,6 +22,16 @@ items:
   - id: A-{title}
     questions:
       - { id: q1, type: numeric, solution: 1, grading: { atol: 0.01 } }
+"""
+
+MIXED = """schema: policlase.activity/v1
+title: 'mixta'
+items:
+  - id: M
+    questions:
+      - { id: q1, type: numeric, points: 1, solution: 1, grading: { atol: 0.01 } }
+      - { id: q2, type: image, points: 3, prompt: 'Foto del desarrollo' }
+      - { id: q3, type: open, points: 2, prompt: 'Explique' }
 """
 
 
@@ -90,6 +100,33 @@ class ComputeTests(GradesBase):
         self.assertEqual(ana.total, round(0.5 * 5 / 100 * 20, 2))
         bruno = next(c for c in self.grades_of(self.bruno).periods[0].cells if c.category == deberes)
         self.assertEqual(bruno.fraction, 0)
+
+    def test_las_imagenes_por_revisar_aun_no_cuentan_y_las_abiertas_si(self):
+        deberes = self.row(self.p1, "Deberes")
+        document, _ = activityfmt.load_activity_text(MIXED)
+        mixed = Activity.objects.create(course=self.course, title="mixta", source="", category=deberes,
+                                        compiled=activityfmt.compile_activity(document), published=True,
+                                        due_at=timezone.now() + timedelta(days=1))
+        attempt = engine.start(mixed, self.ana)
+        engine.save_draft(attempt, {"M.q1": "1", "M.q3": "La tangente es horizontal."})
+        engine.submit(attempt)
+        # La foto (aquí, sin archivo) queda por revisar, como la pregunta abierta.
+        Answer.objects.filter(attempt=attempt, key="M.q2").update(needs_review=True, auto_points=None)
+        attempt.refresh_from_db()
+        attempt.recompute()
+        self.assertEqual((attempt.points, attempt.max_points, attempt.pending), (1.0, 6.0, 2))
+
+        def deberes_cell():
+            return next(c for c in self.grades_of(self.ana).periods[0].cells if c.category == deberes)
+
+        cell = deberes_cell()
+        self.assertAlmostEqual(cell.fraction, 1 / 3)            # la abierta cuenta con cero; la foto, aún no
+        self.assertEqual((cell.items[0].got, cell.items[0].top, cell.pending), (1.0, 3.0, 1))
+        self.assertIn("imágenes", cell.items[0].note)
+        engine.set_grade(Answer.objects.get(attempt=attempt, key="M.q2"), 1.5, self.teacher)
+        cell = deberes_cell()
+        self.assertAlmostEqual(cell.fraction, 2.5 / 6)           # calificada, vuelve a contar
+        self.assertEqual((cell.items[0].top, cell.items[0].note), (6.0, "por revisar"))
 
     def test_participacion_faltar_vale_cero(self):
         document, _ = deckfmt.load_deck_text("""schema: policlase.deck/v1
